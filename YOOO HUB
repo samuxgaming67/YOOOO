@@ -1,0 +1,229 @@
+-- ============================================================================
+-- REPOSITORY: visual_script.lua (FORMATO RAW PER GITHUB)
+-- DESCRIPTION: Interfaccia grafica autonoma ottimizzata per iniezione locale.
+-- ============================================================================
+
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui") -- Cartella protetta per interfacce esterne
+
+local LocalPlayer = Players.LocalPlayer
+local PlayerGui = LocalPlayer:WaitForChild("PlayerGui")
+
+-- Rileva se l'ambiente supporta CoreGui o gethui per evitare crash
+local TargetParent = CoreGui
+if gethui then
+    TargetParent = gethui()
+end
+
+-- Rimuove eventuali interfacce vecchie per evitare doppioni
+if TargetParent:FindFirstChild("VisualScript_Raw_UI") then
+    TargetParent["VisualScript_Raw_UI"]:Destroy()
+end
+
+-- CREAZIONE BASE INTERFACCIA
+local ScreenGui = Instance.new("ScreenGui")
+ScreenGui.Name = "VisualScript_Raw_UI"
+ScreenGui.ResetOnSpawn = false
+ScreenGui.Parent = TargetParent
+
+-- Pannello Principale (MainFrame)
+local MainFrame = Instance.new("Frame")
+MainFrame.Size = UDim2.new(0, 520, 0, 340)
+MainFrame.Position = UDim2.new(0.5, -260, 0.5, -170)
+MainFrame.BackgroundColor3 = Color3.fromRGB(20, 24, 32)
+MainFrame.BorderSizePixel = 0
+MainFrame.Active = true
+MainFrame.Draggable = true -- Rende il pannello trascinabile nello schermo
+MainFrame.Parent = ScreenGui
+
+-- Barra del Titolo
+local Titolo = Instance.new("TextLabel")
+Titolo.Size = UDim2.new(1, 0, 0, 40)
+Titolo.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
+Titolo.Text = "VISUAL SCRIPT (LATO CLIENT)"
+Titolo.TextColor3 = Color3.fromRGB(255, 255, 255)
+Titolo.Font = Enum.Font.FredokaOne
+Titolo.TextSize = 16
+Titolo.Parent = MainFrame
+
+-- Tasto per chiudere (X)
+local CloseBtn = Instance.new("TextButton")
+CloseBtn.Size = UDim2.new(0, 30, 0, 30)
+CloseBtn.Position = UDim2.new(1, -35, 0, 5)
+CloseBtn.BackgroundColor3 = Color3.fromRGB(180, 40, 40)
+CloseBtn.Text = "X"
+CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
+CloseBtn.Font = Enum.Font.SourceSansBold
+CloseBtn.TextSize = 16
+CloseBtn.Parent = MainFrame
+CloseBtn.MouseButton1Click:Connect(function() ScreenGui:Destroy() end)
+
+-- Lista Scorrevole dei Meme (Sinistra)
+local BrainrotList = Instance.new("ScrollingFrame")
+BrainrotList.Size = UDim2.new(0, 230, 1, -110)
+BrainrotList.Position = UDim2.new(0, 15, 0, 55)
+BrainrotList.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
+BrainrotList.BorderSizePixel = 0
+BrainrotList.CanvasSize = UDim2.new(0, 0, 2, 0)
+BrainrotList.Parent = MainFrame
+
+-- Pannello Info (Destra)
+local DetailsPanel = Instance.new("Frame")
+DetailsPanel.Size = UDim2.new(0, 245, 1, -110)
+DetailsPanel.Position = UDim2.new(0, 260, 0, 55)
+DetailsPanel.BackgroundColor3 = Color3.fromRGB(15, 18, 24)
+DetailsPanel.BorderSizePixel = 0
+DetailsPanel.Parent = MainFrame
+
+local StatusLabel = Instance.new("TextLabel")
+StatusLabel.Size = UDim2.new(1, -20, 1, -20)
+StatusLabel.Position = UDim2.new(0, 10, 0, 10)
+StatusLabel.BackgroundTransparency = 1
+StatusLabel.Text = "Seleziona un elemento dalla lista per avviare la simulazione grafica."
+StatusLabel.TextColor3 = Color3.fromRGB(140, 150, 160)
+StatusLabel.Font = Enum.Font.FredokaOne
+StatusLabel.TextSize = 14
+StatusLabel.TextWrapped = true
+StatusLabel.Parent = DetailsPanel
+
+-- Pulsante di Esecuzione (SPAWN)
+local SpawnButton = Instance.new("TextButton")
+SpawnButton.Size = UDim2.new(0, 230, 0, 40)
+SpawnButton.Position = UDim2.new(0, 15, 1, -45)
+SpawnButton.BackgroundColor3 = Color3.fromRGB(0, 110, 220)
+SpawnButton.Text = "SPAWN VISIVO"
+SpawnButton.TextColor3 = Color3.fromRGB(255, 255, 255)
+SpawnButton.Font = Enum.Font.FredokaOne
+SpawnButton.TextSize = 16
+SpawnButton.Parent = MainFrame
+
+-- Pulsante di Pulizia (CLEAR)
+local ClearButton = Instance.new("TextButton")
+ClearButton.Size = UDim2.new(0, 245, 0, 40)
+ClearButton.Position = UDim2.new(0, 260, 1, -45)
+ClearButton.BackgroundColor3 = Color3.fromRGB(45, 50, 60)
+ClearButton.Text = "PULISCI MAPPA"
+ClearButton.TextColor3 = Color3.fromRGB(200, 200, 200)
+ClearButton.Font = Enum.Font.FredokaOne
+ClearButton.TextSize = 16
+ClearButton.Parent = MainFrame
+
+-- GESTIONE DEI DATI E COMPORTAMENTO
+local BrainrotData = {
+	"Spyder Elephant", "Strawberry Elephant", "Meow", 
+	"Headless Horseman", "John Pork", "Skibidi Toilet", 
+	"Giffin", "Dragon Gingercat"
+}
+
+local ElementoSelezionato = ""
+
+local uiListLayout = Instance.new("UIListLayout")
+uiListLayout.Parent = BrainrotList
+uiListLayout.Padding = UDim.new(0, 4)
+
+for _, nomeMeme in ipairs(BrainrotData) do
+	local btnMeme = Instance.new("TextButton")
+	btnMeme.Size = UDim2.new(1, -10, 0, 32)
+	btnMeme.BackgroundColor3 = Color3.fromRGB(30, 36, 48)
+	btnMeme.Text = "   " .. nomeMeme
+	btnMeme.TextColor3 = Color3.fromRGB(220, 220, 220)
+	btnMeme.Font = Enum.Font.FredokaOne
+	btnMeme.TextSize = 13
+	btnMeme.TextXAlignment = Enum.TextXAlignment.Left
+	btnMeme.Parent = BrainrotList
+
+	btnMeme.MouseButton1Click:Connect(function()
+		for _, otherBtn in pairs(BrainrotList:GetChildren()) do
+			if otherBtn:IsA("TextButton") then otherBtn.BackgroundColor3 = Color3.fromRGB(30, 36, 48) end
+		end
+		btnMeme.BackgroundColor3 = Color3.fromRGB(0, 110, 220)
+		ElementoSelezionato = nomeMeme
+		StatusLabel.Text = "PRONTO PER IL TEST:\n\nTarget: " .. string.upper(nomeMeme) .. "\n\nPremendo SPAWN vedrai l'interfaccia di scambio e il modello 3D locale."
+		StatusLabel.TextColor3 = Color3.fromRGB(255, 215, 0)
+	end)
+end
+
+-- Notifica visiva del Trade simulato
+local function GeneraFintoTradeOverlay(nomeMeme)
+	local tradeGui = Instance.new("ScreenGui")
+	tradeGui.Name = "FintoTrade_Raw_Overlay"
+	tradeGui.Parent = PlayerGui
+
+	local f = Instance.new("Frame")
+	f.Size = UDim2.new(0, 380, 0, 180)
+	f.Position = UDim2.new(0.5, -190, 0.4, -90)
+	f.BackgroundColor3 = Color3.fromRGB(18, 20, 26)
+	f.BorderSizePixel = 2
+	f.BorderColor3 = Color3.fromRGB(0, 255, 128)
+	f.Parent = tradeGui
+
+	local t = Instance.new("TextLabel")
+	t.Size = UDim2.new(1, -20, 1, -60)
+	t.Position = UDim2.new(0, 10, 0, 10)
+	t.BackgroundTransparency = 1
+	t.Text = "🔄 SIMULAZIONE DI SCAMBIO COMPLETATA 🔄\n\nHai ottenuto visivamente:\n✨ 1x " .. string.upper(nomeMeme) .. " ✨\n\n(Elemento visibile solo sul tuo schermo)"
+	t.TextColor3 = Color3.fromRGB(255, 255, 255)
+	t.Font = Enum.Font.FredokaOne
+	t.TextSize = 14
+	t.TextWrapped = true
+	t.Parent = f
+
+	local b = Instance.new("TextButton")
+	b.Size = UDim2.new(0, 100, 0, 30)
+	b.Position = UDim2.new(0.5, -50, 0.75, 0)
+	b.BackgroundColor3 = Color3.fromRGB(0, 180, 90)
+	b.Text = "CHIUDI"
+	b.TextColor3 = Color3.fromRGB(255, 255, 255)
+	b.Font = Enum.Font.FredokaOne
+	b.Parent = f
+	b.MouseButton1Click:Connect(function() tradeGui:Destroy() end)
+end
+
+-- Generazione del Modello 3D Client-Side
+local function GeneraModelloLocaleMappa(nomeMeme)
+	local character = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	local rootPart = character:WaitForChild("HumanoidRootPart")
+
+	local part = Instance.new("Part")
+	part.Name = "RawClientMeme_" .. nomeMeme
+	part.Size = Vector3.new(4, 5, 4)
+	part.Color = Color3.fromRGB(0, 255, 255)
+	part.Material = Enum.Material.Neon
+	part.Anchored = true
+	part.CanCollide = false
+
+	local spawnPos = rootPart.CFrame.Position + (rootPart.CFrame.LookVector * 8)
+	part.Position = Vector3.new(spawnPos.X, rootPart.Position.Y, spawnPos.Z)
+	part.Parent = Workspace
+
+	local bb = Instance.new("BillboardGui")
+	bb.Size = UDim2.new(0, 200, 0, 50)
+	bb.AlwaysOnTop = true
+	bb.ExtentsOffset = Vector3.new(0, 3.5, 0)
+	bb.Parent = part
+
+	local tl = Instance.new("TextLabel")
+	tl.Size = UDim2.new(1, 0, 1, 0)
+	tl.BackgroundTransparency = 1
+	tl.Text = nomeMeme .. "\n[Visual Simulation]"
+	tl.TextColor3 = Color3.fromRGB(255, 255, 255)
+	tl.Font = Enum.Font.FredokaOne
+	tl.TextSize = 14
+	tl.Parent = bb
+end
+
+-- COLLEGAMENTO EVENTI DEI PULSANTI
+SpawnButton.MouseButton1Click:Connect(function()
+	if ElementoSelezionato ~= "" then
+		GeneraModelloLocaleMappa(ElementoSelezionato)
+		GeneraFintoTradeOverlay(ElementoSelezionato)
+	end
+end)
+
+ClearButton.MouseButton1Click:Connect(function()
+	for _, obj in pairs(Workspace:GetChildren()) do
+		if string.sub(obj.Name, 1, 14) == "RawClientMeme_" then obj:Destroy() end
+	end
+end)
